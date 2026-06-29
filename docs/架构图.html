@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>Microclimate 系统架构图</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+    body { background: #fff; display: flex; justify-content: center; padding: 30px; font-family: 'Microsoft YaHei', sans-serif; }
+    .container { max-width: 1100px; width: 100%; }
+    h1 { text-align: center; color: #2c3e50; margin-bottom: 24px; }
+    .mermaid { display: flex; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>澳门数字气象系统 — 架构图</h1>
+<div class="mermaid">
+graph TB
+    subgraph 数据源["📡 数据源"]
+        A1["培正天文气象学社网站<br/>std.puiching.edu.mo<br/>single.php 历史数据接口"]
+        A2["自研 IoT 气象站<br/>MQTT Broker<br/>mqtt.usr.cn:1883"]
+    end
+
+    subgraph 采集层["⚙️ 数据采集层 (Spring Boot)"]
+        B1["WeatherHistoryScraperService<br/>Jsoup HTML 抓取<br/>按站/按月分批 + 自动重试"]
+        B2["MqttSubscriber<br/>Eclipse Paho 客户端<br/>实时订阅 /PubTopic1"]
+    end
+
+    subgraph 存储层["💾 存储层 (SQLite)"]
+        C1[("weather_history.db<br/>weather_history_record 表<br/>16 站 × 30min 粒度<br/>气温/湿度/风速/雨量/露点...")]
+        C2[("weather.db<br/>weather_record 表<br/>self_weather_record 表<br/>(JPA / Hibernate)")]
+    end
+
+    subgraph 业务层["🔧 业务层 (Spring Boot REST API)"]
+        D1["WeatherController<br/>GET /api/weather/query<br/>GET /api/weather/history/{id}<br/>GET /api/weather/extremes<br/>POST /api/weather/import"]
+        D2["SelfWeatherRecordController<br/>GET /api/self-stations/*"]
+        D3["WeatherHistoryController<br/>(旧接口兼容)"]
+    end
+
+    subgraph 前端["🖥️ 前端 (SPA)"]
+        E1["CesiumJS 地图首页<br/>16 站点可视化<br/>点击查最新数据"]
+        E2["数据记录页<br/>ECharts 图表<br/>气温/湿度/风速/雨量<br/>日视图 & 月视图"]
+        E3["极端值页<br/>年度最冷/最热/最大风/最多雨<br/>TOP5 排名 + 日详情"]
+        E4["自研站点页<br/>实时卡片 + 历史图表<br/>GPS/电量/告警监控"]
+    end
+
+    A1 -->|"HTTP GET 抓取"| B1
+    A2 -->|"MQTT 订阅"| B2
+    B1 -->|"JDBC 批量写入"| C1
+    B2 -->|"JPA 写入"| C2
+    C1 -->|"JDBC 查询"| D1
+    C2 -->|"JPA 查询"| D2
+    C2 -->|"JPA 查询"| D3
+    D1 -->|"JSON"| E2
+    D1 -->|"JSON"| E3
+    D1 -->|"JSON"| E1
+    D2 -->|"JSON"| E4
+
+    style A1 fill:#e8f5e9,stroke:#4caf50
+    style A2 fill:#e8f5e9,stroke:#4caf50
+    style B1 fill:#fff3e0,stroke:#ff9800
+    style B2 fill:#fff3e0,stroke:#ff9800
+    style C1 fill:#e3f2fd,stroke:#2196f3
+    style C2 fill:#e3f2fd,stroke:#2196f3
+    style D1 fill:#f3e5f5,stroke:#9c27b0
+    style D2 fill:#f3e5f5,stroke:#9c27b0
+    style D3 fill:#f3e5f5,stroke:#9c27b0
+    style E1 fill:#fce4ec,stroke:#e91e63
+    style E2 fill:#fce4ec,stroke:#e91e63
+    style E3 fill:#fce4ec,stroke:#e91e63
+    style E4 fill:#fce4ec,stroke:#e91e63
+</div>
+
+<h2 style="text-align:center;color:#2c3e50;margin-top:40px;">核心技术栈</h2>
+<div class="mermaid">
+graph LR
+    subgraph 后端
+        S1["Spring Boot 3.4"]
+        S2["Jsoup HTML Parser"]
+        S3["Eclipse Paho MQTT"]
+        S4["SQLite + Hibernate"]
+        S5["JDBC (History DB)"]
+    end
+    subgraph 前端
+        F1["CesiumJS 1.110"]
+        F2["ECharts 5"]
+        F3["Axios HTTP"]
+        F4["原生 JS (无框架)"]
+    end
+    S1 --- S2
+    S1 --- S3
+    S1 --- S4
+    S1 --- S5
+    F1 --- F2 --- F3 --- F4
+    style 后端 fill:#e8eaf6,stroke:#3f51b5
+    style 前端 fill:#fce4ec,stroke:#e91e63
+</div>
+</div>
+</body>
+</html>

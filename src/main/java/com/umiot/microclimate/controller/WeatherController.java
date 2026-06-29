@@ -5,7 +5,9 @@ import com.umiot.microclimate.history.repository.WeatherHistoryDao;
 import com.umiot.microclimate.history.service.WeatherHistoryScraperService;
 import com.umiot.microclimate.dto.NowWeatherDTO;
 import com.umiot.microclimate.entity.SelfWeatherRecord;
+import com.umiot.microclimate.entity.WeatherSample;
 import com.umiot.microclimate.repository.SelfWeatherRecordRepository;
+import com.umiot.microclimate.repository.WeatherSampleRepository;
 import com.umiot.microclimate.service.DsecStatsService;
 import com.umiot.microclimate.service.StationCompareService;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +25,7 @@ public class WeatherController {
     private final WeatherHistoryDao dao;
     private final com.umiot.microclimate.service.NowWeatherService nowWeatherService;
     private final SelfWeatherRecordRepository selfRepo;
+    private final WeatherSampleRepository sampleRepo;
     private final DsecStatsService dsecStatsService;
     private final StationCompareService stationCompareService;
 
@@ -34,12 +37,14 @@ public class WeatherController {
     public WeatherController(WeatherHistoryScraperService scraperService, WeatherHistoryDao dao,
                              com.umiot.microclimate.service.NowWeatherService nowWeatherService,
                              SelfWeatherRecordRepository selfRepo,
+                             WeatherSampleRepository sampleRepo,
                              DsecStatsService dsecStatsService,
                              StationCompareService stationCompareService) {
         this.scraperService = scraperService;
         this.dao = dao;
         this.nowWeatherService = nowWeatherService;
         this.selfRepo = selfRepo;
+        this.sampleRepo = sampleRepo;
         this.dsecStatsService = dsecStatsService;
         this.stationCompareService = stationCompareService;
     }
@@ -123,6 +128,23 @@ public class WeatherController {
     @GetMapping("/now-self/{stationId}")
     public NowWeatherDTO nowSelf(@PathVariable String stationId) {
         String deviceId = SELF_STATION_MAP.getOrDefault(stationId, stationId);
+        String tid = deviceId.replace(":", "");
+
+        WeatherSample sample = sampleRepo.findTopByDeviceTidOrderBySampleTsDesc(tid);
+        if (sample != null) {
+            NowWeatherDTO dto = new NowWeatherDTO();
+            dto.setStationId(stationId);
+            dto.setTemperature(sample.getTempC());
+            dto.setHumidity(sample.getHumPct());
+            dto.setWindSpeed10min(sample.getWindMps());
+            dto.setWindDirection(sample.getWindDirText());
+            dto.setRain1hour(null);
+            if (sample.getReceivedAt() != null) {
+                dto.setUpdateTime(sample.getReceivedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+            }
+            return dto;
+        }
+
         SelfWeatherRecord r = selfRepo.findTopByDeviceIdOrderByRecordTimeDesc(deviceId);
         if (r == null) return null;
         NowWeatherDTO dto = new NowWeatherDTO();

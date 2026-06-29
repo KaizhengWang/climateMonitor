@@ -1,7 +1,9 @@
 package com.umiot.microclimate.service;
 
 import com.umiot.microclimate.entity.SelfWeatherRecord;
+import com.umiot.microclimate.entity.WeatherSample;
 import com.umiot.microclimate.repository.SelfWeatherRecordRepository;
+import com.umiot.microclimate.repository.WeatherSampleRepository;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -36,11 +38,15 @@ public class StationCompareService {
     private static final String SELF_STATION_ID = "self_a";
     private static final String SELF_STATION_NAME = "自研站A";
     private static final String SELF_DEVICE_ID = "34:85:18:8F:5D:F4";
+    private static final String SELF_DEVICE_TID = "3485188F5DF4";
 
     private final SelfWeatherRecordRepository selfRepo;
+    private final WeatherSampleRepository sampleRepo;
 
-    public StationCompareService(SelfWeatherRecordRepository selfRepo) {
+    public StationCompareService(SelfWeatherRecordRepository selfRepo,
+                                  WeatherSampleRepository sampleRepo) {
         this.selfRepo = selfRepo;
+        this.sampleRepo = sampleRepo;
     }
 
     public Map<String, Object> getStationComparison() {
@@ -68,26 +74,27 @@ public class StationCompareService {
             stations.add(s);
         }
 
-        // 自研站
-        SelfWeatherRecord r = selfRepo.findTopByDeviceIdOrderByRecordTimeDesc(SELF_DEVICE_ID);
+        // 自研站 — 优先从新协议样本表获取，回退到旧表
+        WeatherSample sample = sampleRepo.findTopByDeviceTidOrderBySampleTsDesc(SELF_DEVICE_TID);
+        Double selfTemp = sample != null ? sample.getTempC() : null;
+        Double selfHum = sample != null ? sample.getHumPct() : null;
+
+        if (selfTemp == null) {
+            SelfWeatherRecord r = selfRepo.findTopByDeviceIdOrderByRecordTimeDesc(SELF_DEVICE_ID);
+            if (r != null) {
+                selfTemp = r.getTemperature();
+                selfHum = r.getHumidity();
+            }
+        }
+
         Map<String, Object> self = new LinkedHashMap<>();
         self.put("stationId", SELF_STATION_ID);
         self.put("stationName", SELF_STATION_NAME);
         self.put("source", "mqtt");
-        if (r != null && r.getTemperature() != null) {
-            self.put("temperature", r.getTemperature());
-            self.put("tempDiff", round(r.getTemperature() - avgTemp));
-        } else {
-            self.put("temperature", null);
-            self.put("tempDiff", null);
-        }
-        if (r != null && r.getHumidity() != null) {
-            self.put("humidity", r.getHumidity());
-            self.put("humDiff", round(r.getHumidity() - avgHum));
-        } else {
-            self.put("humidity", null);
-            self.put("humDiff", null);
-        }
+        self.put("temperature", selfTemp);
+        self.put("tempDiff", selfTemp != null ? round(selfTemp - avgTemp) : null);
+        self.put("humidity", selfHum);
+        self.put("humDiff", selfHum != null ? round(selfHum - avgHum) : null);
         stations.add(self);
 
         Map<String, Object> result = new LinkedHashMap<>();

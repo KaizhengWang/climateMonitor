@@ -2,7 +2,9 @@ package com.umiot.microclimate.mqtt;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.umiot.microclimate.dto.WeatherStationDTO;
+import com.umiot.microclimate.dto.BatchMessageDTO;
+import com.umiot.microclimate.dto.OnlineMessageDTO;
+import com.umiot.microclimate.dto.OtaStatusDTO;
 import com.umiot.microclimate.service.WeatherMqttService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -25,7 +27,7 @@ public class MqttSubscriber {
     private static final String BROKER = "tcp://mqtt.usr.cn:1883";
     private static final String USERNAME = "usr.cn";
     private static final String PASSWORD = "usr.cn";
-    private static final String TOPIC = "/PubTopic1";
+    private static final String TOPIC = "weather_station/up";
     private static final int QOS = 1;
 
     private final WeatherMqttService weatherService;
@@ -132,13 +134,29 @@ public class MqttSubscriber {
             }
 
             JsonNode root = mapper.readTree(payload);
-            if (!isWeatherPayload(root)) {
+            String type = root.has("type") ? root.get("type").asText() : null;
+            if (type == null) {
                 return;
             }
 
-            WeatherStationDTO data = mapper.treeToValue(root, WeatherStationDTO.class);
-            System.out.println("MQTT收到数据: " + payload);
-            weatherService.handleWeatherData(data);
+            switch (type) {
+                case "online" -> {
+                    OnlineMessageDTO dto = mapper.treeToValue(root, OnlineMessageDTO.class);
+                    System.out.println("MQTT收到上线消息: device=" + dto.getId() + " fw=" + dto.getFw());
+                    weatherService.handleOnlineMessage(dto);
+                }
+                case "batch" -> {
+                    BatchMessageDTO dto = mapper.treeToValue(root, BatchMessageDTO.class);
+                    System.out.println("MQTT收到批量数据: bid=" + dto.getBid() + " samples=" + (dto.getData() != null ? dto.getData().size() : 0));
+                    weatherService.handleBatchMessage(dto);
+                }
+                case "ota" -> {
+                    OtaStatusDTO dto = mapper.treeToValue(root, OtaStatusDTO.class);
+                    System.out.println("MQTT收到OTA状态: device=" + dto.getDeviceId() + " status=" + dto.getStatus());
+                    weatherService.handleOtaStatus(dto);
+                }
+                default -> System.out.println("MQTT收到未知类型消息: type=" + type);
+            }
         } catch (Exception e) {
             System.err.println("MQTT 消息处理失败: " + e.getMessage());
         }
@@ -150,17 +168,6 @@ public class MqttSubscriber {
         }
         String trimmed = payload.trim();
         return trimmed.startsWith("{") && trimmed.endsWith("}");
-    }
-
-    private boolean isWeatherPayload(JsonNode root) {
-        return root != null
-                && root.isObject()
-                && root.has("device_id")
-                && root.has("temp")
-                && root.has("hum")
-                && root.has("wind")
-                && root.has("dir")
-                && root.has("time");
     }
 
     private static String buildClientId() {
