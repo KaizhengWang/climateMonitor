@@ -1,66 +1,93 @@
-Here's the English translation of the "How to Submit a Pull Request (PR)" guide:
+# 澳门微气候—电网—建筑综合智慧治理平台
 
-How to Submit a PR:
+本项目面向澳门城市环境监测与能源协同治理场景，融合官方气象站、自研气象采集设备、建筑运行及城市电网数据，提供从气象感知、历史分析到微气候模拟和源网荷协同优化的一体化可视化平台。
 
-Step 1: Fork the repository
+![平台主页](docs/平台主页展示.png)
 
-On the repository page, click Fork in the upper right corner → this creates a copy under the contributor's own GitHub account.
+## 研究背景
 
-Step 2: Clone the forked repository locally
+高密度城市中的建筑形态、地表材料与人为排热会改变近地层的温度和风环境，使热浪与城市热岛呈现明显的空间差异。气象条件不再只是建筑和能源系统的外部输入，而是会与建筑用能、能源设备及电网运行相互作用，因此需要从“气候—能源—建筑”交叉视角开展监测、建模和协同治理。
 
-bash
-git clone https://github.com/KaizhengWang/climateMonitor.git
-cd project
-Step 3: Create a branch for development
+### 微气候与建筑能耗
 
-bash
-git checkout -b feature/xxx
-Replace feature/xxx with a feature name, e.g., feature/login.
+高温会推高空调制冷需求，而空调排放的废热又会进一步加剧局地过热；与此同时，环境温度升高还会降低制冷设备和光伏组件的运行效率，从而形成“微气候过热—建筑负荷增加—设备效率下降—人为排热加剧”的反馈循环。
 
-Step 4: Make changes and commit the code
+针对这一问题，研究需要在街区尺度刻画微气候、建筑负荷与能源设备之间的耦合关系，并通过建筑热惯性、蓄冷、余热回收及建筑群协同等方式，实现时间、空间和能源品位上的灵活调节。
 
-bash
-git add .
-git commit -m "Implement xxx feature"
-Step 5: Push the branch to the contributor's own GitHub repository
+![微气候与建筑能耗关系](docs/微气候与建筑能耗.png)
 
-bash
-git push origin feature/xxx
-Step 6: Create a Pull Request on GitHub
+### 微气候与城市电网
 
-Open the contributor's repository page → select the branch you just pushed (feature/xxx).
+热浪在城市中的空间分布并不均匀。不同区域的温度差异会同时影响光伏出力、建筑冷负荷、输配电线路容量和节点供需状态，使传统基于单一气象边界的电网分析难以完整反映极端天气风险。
 
-Click Pull Request → New Pull Request → set base: main, compare: feature/xxx.
+因此，需要建立区域气候、城市建筑和电网之间的空间映射，将微气候条件传递到源—网—荷各环节，并结合节点温度风险、温度备用和价格信号开展协同调度，为高温场景下的电网安全、经济运行及建筑需求响应提供支撑。
 
-Fill in the title and description → submit the PR.
+![微气候与电网协同效应](docs/微气候与电网协同效应.png)
 
-提交PR方法：
+## 主要功能
 
-步骤 1：Fork 仓库
+- **气象监测**：展示官方站点与自研站点的实时数据、历史记录和多站点对比结果。
+- **极端天气分析**：查询年度温湿度、风速、降水等极值，辅助识别异常气象事件。
+- **微气候空间模拟**：结合城市建筑空间信息，展示微气候分布及其对建筑能耗的影响。
+- **建筑灵活性管理**：监测建筑设备和负荷状态，展示需求响应与电网友好互动效果。
+- **城市电网协同优化**：分析气候驱动下的光伏出力、线路运行、建筑负荷与调度策略。
+- **综合态势展示**：基于三维地图汇总城市信息、站点分布、建筑能效和电网运行指标。
 
-在你的仓库页面，点击右上角 Fork → 在协作者自己的 GitHub 账号下生成一份副本。
+## 自研气象采集设备
 
-步骤 2：克隆 Fork 到本地
-git clonehttps://github.com/KaizhengWang/climateMonitor.git
+采集终端以 ESP32 为核心，连接温湿度、风速风向、大气压强和太阳辐射等传感器，通过 4G 与 MQTT 将数据上传至平台，并采用太阳能供电，适合室外连续监测。
 
-cd 项目
+![自研气象采集设备架构](docs/自研气象采集设备架构.png)
 
-步骤 3：创建分支开发
-git checkout -b feature/xxx
+自研设备数据可与官方气象站的同期数据进行对齐和对比，用于检查采集结果的变化趋势与一致性。
 
-feature/xxx 可替换成功能名，比如 feature/login。
+![自研设备与官方气象数据对比](docs/自研设备与官方气象数据对比.png)
 
-步骤 4：修改、提交代码
-git add .
-git commit -m "实现 xxx 功能"
+## 技术栈
 
-步骤 5：推送分支到协作者自己的 GitHub 仓库
-git push origin feature/xxx
+- 后端：Java 17、Spring Boot 3、Spring Data JPA
+- 数据存储：SQLite
+- 设备通信：MQTT（Eclipse Paho）
+- 前端：HTML、CSS、JavaScript、Cesium、ECharts
+- 数据采集：Jsoup、定时任务
 
-步骤 6：在 GitHub 上创建 Pull Request
+## 快速启动
 
-打开协作者仓库页面 → 选择刚推送的 feature/xxx 分支。
+### 环境要求
 
-点击 Pull Request → New Pull Request → base: main, compare: feature/xxx。
+- JDK 17 或更高版本
+- 可访问项目所需的气象数据源及 MQTT 服务（如需接入实时设备）
 
-填写标题和描述 → 提交 PR。
+### 运行项目
+
+Windows：
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+macOS / Linux：
+
+```bash
+./mvnw spring-boot:run
+```
+
+启动后访问：<http://localhost:8080>
+
+平台的数据库及服务参数可在 `src/main/resources/application.properties` 中配置。历史气象数据按月份保存在 `weather_history/` 目录中。
+
+## 项目结构
+
+```text
+climateMonitor/
+├── docs/                         # 项目说明图片与相关材料
+├── src/main/java/                # 后端接口、服务、任务及数据访问代码
+├── src/main/resources/static/    # 前端页面、脚本、样式和可视化资源
+├── weather_history/              # 分月历史气象数据库
+├── weather.db                    # 当前气象及设备数据
+└── pom.xml                       # Maven 项目配置
+```
+
+## 应用场景
+
+平台可用于校园或城市尺度的气象环境监测、热风险分析、建筑节能研究，以及气候—建筑—电网多系统协同运行研究。
